@@ -72,10 +72,39 @@ export const App: React.FC = () => {
 
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [weights, setWeights] = useState<AllocationWeights>(DEFAULT_ALLOCATION_WEIGHTS);
+  const [weights, setWeights] = useState<AllocationWeights>(() => {
+    try {
+      const saved = localStorage.getItem('geotask_weights');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.wSkill === 'number' && typeof parsed.wProximity === 'number' && typeof parsed.wWorkload === 'number') {
+          return parsed;
+        }
+      }
+    } catch {}
+    return DEFAULT_ALLOCATION_WEIGHTS;
+  });
   const [systemUsers, setSystemUsers] = useState<SystemUser[]>([]);
-  const [policy, setPolicy] = useState<AlgorithmPolicy>(DEFAULT_ALGORITHM_POLICY);
+  const [policy, setPolicy] = useState<AlgorithmPolicy>(() => {
+    try {
+      const saved = localStorage.getItem('geotask_policy');
+      if (saved) return { ...DEFAULT_ALGORITHM_POLICY, ...JSON.parse(saved) };
+    } catch {}
+    return DEFAULT_ALGORITHM_POLICY;
+  });
   const [logs, setLogs] = useState<SystemLog[]>([]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('geotask_weights', JSON.stringify(weights));
+    } catch {}
+  }, [weights]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('geotask_policy', JSON.stringify(policy));
+    } catch {}
+  }, [policy]);
 
   const addLog = (action: string, details: string, type: SystemLog['type'] = 'info') => {
     const newLog: SystemLog = {
@@ -783,6 +812,7 @@ export const App: React.FC = () => {
             agents={agents}
             tasks={tasks}
             weights={weights}
+            policy={policy}
             onWeightsChange={setWeights}
             onAssignTask={handleAssignTask}
             onAddAgent={handleAddAgent}

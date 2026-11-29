@@ -217,7 +217,8 @@ export async function createTask(taskData: {
 
 export async function rankCandidates(
   taskId: string | number,
-  weights: AllocationWeights
+  weights: AllocationWeights,
+  maxRadiusKm = 25
 ): Promise<any[]> {
   const res = await request<any>(`/tasks/${taskId}/rank_candidates/`, {
     method: 'POST',
@@ -225,6 +226,7 @@ export async function rankCandidates(
       w_skill: weights.wSkill,
       w_proximity: weights.wProximity,
       w_workload: weights.wWorkload,
+      max_radius_km: maxRadiusKm,
     }),
   });
 

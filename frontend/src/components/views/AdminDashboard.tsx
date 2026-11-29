@@ -1,6 +1,6 @@
 import { getAgentDutyStatus } from '../../utils/duty';
 import React, { useState, useEffect } from 'react';
-import { AgentProfile, Task, AllocationWeights } from '../../types';
+import { AgentProfile, Task, AllocationWeights, AlgorithmPolicy } from '../../types';
 import { MapView } from '../MapView';
 import { AllocationModal } from '../AllocationModal';
 import { AddAgentModal } from '../AddAgentModal';
@@ -17,6 +17,7 @@ import {
   CheckCircle,
   Briefcase,
   Radio,
+  XCircle,
 } from 'lucide-react';
 import { formatDistance, calculateHaversineDistance } from '../../utils/geo';
 
@@ -24,6 +25,7 @@ interface AdminDashboardProps {
   agents: AgentProfile[];
   tasks: Task[];
   weights: AllocationWeights;
+  policy?: AlgorithmPolicy;
   onWeightsChange: (weights: AllocationWeights) => void;
   onAssignTask: (taskId: string, agentId: string, score: number, breakdown?: { sSkill: number; sProx: number; sWork: number }) => void;
   onAddAgent: (agent: AgentProfile) => void;
@@ -37,6 +39,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   agents,
   tasks,
   weights,
+  policy,
   onWeightsChange,
   onAssignTask,
   onAddAgent,
@@ -289,6 +292,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     const isUnallocated = task.status === 'pending';
                     const isAllocated = task.status === 'assigned' || task.status === 'in_progress';
                     const isCompleted = task.status === 'completed';
+                    const isCancelled = task.status === 'cancelled';
 
                     return (
                       <div
@@ -301,6 +305,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             ? 'bg-amber-50/20 border-slate-200 hover:bg-amber-50/40'
                             : isAllocated
                             ? 'bg-blue-50/20 border-slate-200 hover:bg-blue-50/40'
+                            : isCancelled
+                            ? 'bg-slate-100/70 border-slate-200 opacity-80'
                             : 'bg-slate-50/60 border-slate-200 hover:bg-slate-100/80'
                         }`}
                       >
@@ -334,6 +340,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <span className="text-[10px] px-2 py-0.2 rounded-full font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                   Completed
+                                </span>
+                              )}
+                              {isCancelled && (
+                                <span className="text-[10px] px-2 py-0.2 rounded-full font-bold uppercase bg-slate-200 text-slate-600 border border-slate-300 flex items-center gap-1">
+                                  <XCircle className="w-3 h-3 text-slate-500" />
+                                  Cancelled
                                 </span>
                               )}
                             </div>
@@ -380,6 +392,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               >
                                 <RotateCcw className="w-3 h-3" />
                               </button>
+                            </div>
+                          ) : isCancelled ? (
+                            <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium shrink-0">
+                              <XCircle className="w-3.5 h-3.5 text-slate-400" />
+                              <span>Cancelled</span>
                             </div>
                           ) : (
                             <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-medium shrink-0">
@@ -629,6 +646,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           task={allocationModalTask}
           agents={agents}
           weights={weights}
+          policy={policy}
           onWeightsChange={onWeightsChange}
           onAssign={(taskId, agentId, score, breakdown) => {
             onAssignTask(taskId, agentId, score, breakdown);
