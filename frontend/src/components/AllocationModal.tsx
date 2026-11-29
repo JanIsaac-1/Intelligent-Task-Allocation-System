@@ -1,6 +1,6 @@
 import { getAgentDutyStatus } from '../utils/duty';
 import React, { useState, useEffect, useRef } from 'react';
-import { Task, AgentProfile, AllocationWeights, AllocationScore } from '../types';
+import { Task, AgentProfile, AllocationWeights, AllocationScore, AlgorithmPolicy } from '../types';
 import { rankCandidates } from '../services/api';
 import { formatDistance, calculateHaversineDistance, calculateProximityScore } from '../utils/geo';
 import { Sliders, Award, Compass, Briefcase, Zap, X, Loader2, ChevronDown, ChevronUp, Search, Star } from 'lucide-react';
@@ -9,6 +9,7 @@ interface AllocationModalProps {
   task: Task;
   agents: AgentProfile[];
   weights: AllocationWeights;
+  policy?: AlgorithmPolicy;
   onWeightsChange: (weights: AllocationWeights) => void;
   onAssign: (taskId: string, agentId: string, compositeScore: number, breakdown?: { sSkill: number; sProx: number; sWork: number }) => void;
   onClose: () => void;
@@ -18,10 +19,13 @@ export const AllocationModal: React.FC<AllocationModalProps> = ({
   task,
   agents,
   weights,
+  policy,
   onWeightsChange,
   onAssign,
   onClose,
 }) => {
+  const maxRadiusKm = policy?.maxProximityRadiusKm ?? 25;
+  const maxActiveTasks = policy?.maxActiveTasksPerAgent ?? 3;
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [rankedCandidates, setRankedCandidates] = useState<AllocationScore[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -43,7 +47,7 @@ export const AllocationModal: React.FC<AllocationModalProps> = ({
           task.location.lat,
           task.location.lng
         );
-        const proximityScore = calculateProximityScore(distanceKm);
+        const proximityScore = calculateProximityScore(distanceKm, maxRadiusKm);
         const workloadScore = Math.max(0.1, 1 - agent.activeTaskCount * 0.3);
         // Robust multi-domain compatibility score
         const agentDom = agent.domain.toLowerCase().trim();
@@ -94,7 +98,7 @@ export const AllocationModal: React.FC<AllocationModalProps> = ({
     };
 
     if (!isNaN(Number(task.id))) {
-      rankCandidates(task.id, weights)
+      rankCandidates(task.id, weights, maxRadiusKm)
         .then((data) => {
           if (!isMounted) return;
           if (data && data.length > 0) {
@@ -117,7 +121,7 @@ export const AllocationModal: React.FC<AllocationModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [task.id, weights.wSkill, weights.wProximity, weights.wWorkload]);
+  }, [task.id, weights.wSkill, weights.wProximity, weights.wWorkload, maxRadiusKm]);
 
   const topAgent = rankedCandidates[0];
   const chosenAgentId = selectedCandidateId || topAgent?.agentId;
@@ -398,6 +402,11 @@ export const AllocationModal: React.FC<AllocationModalProps> = ({
                               {isAlternative && (
                                 <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-semibold border border-blue-200">
                                   Alternative Match
+                                </span>
+                              )}
+                              {matchedAgent && matchedAgent.activeTaskCount >= maxActiveTasks && (
+                                <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-semibold border border-amber-300">
+                                  At Max Load ({matchedAgent.activeTaskCount}/{maxActiveTasks})
                                 </span>
                               )}
                             </div>

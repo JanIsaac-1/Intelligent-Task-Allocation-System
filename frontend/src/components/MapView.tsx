@@ -307,9 +307,11 @@ export const MapView: React.FC<MapViewProps> = ({
 
           ))}
 
-        {/* Task Markers */}
+        {/* Task Markers (exclude cancelled orders) */}
         {showTasks &&
-          tasks.map((task) => (
+          tasks
+            .filter((t) => t.status !== 'cancelled')
+            .map((task) => (
             <Marker
               key={task.id}
               position={[task.location.lat, task.location.lng]}
